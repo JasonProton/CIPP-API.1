@@ -14,8 +14,11 @@ function Invoke-NinjaOneSync {
         }
 
 
+        $TenantDomains = @{}
+        foreach ($T in Get-Tenants -IncludeErrors) { $TenantDomains[$T.customerId] = $T.defaultDomainName }
         $Batch = foreach ($Tenant in $TenantsToProcess) {
             [PSCustomObject]@{
+                'TenantFilter' = $TenantDomains[$Tenant.RowKey] ?? $Tenant.RowKey
                 'NinjaAction'  = 'SyncTenant'
                 'MappedTenant' = $Tenant
                 'FunctionName' = 'NinjaOneQueue'
@@ -24,11 +27,12 @@ function Invoke-NinjaOneSync {
         if (($Batch | Measure-Object).Count -gt 0) {
             $InputObject = [PSCustomObject]@{
                 OrchestratorName = 'NinjaOneOrchestrator'
+                MaxConcurrency   = 4
                 Batch            = @($Batch)
             }
             #Write-Host ($InputObject | ConvertTo-Json)
             $InstanceId = Start-CIPPOrchestrator -InputObject $InputObject
-            Write-Host "Started permissions orchestration with ID = '$InstanceId'"
+            Write-Information "Started permissions orchestration with ID = '$InstanceId'"
         }
 
         $AddObject = @{
